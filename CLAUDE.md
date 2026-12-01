@@ -21,6 +21,7 @@ dotagents/
 │       └── .apm/skills/<name>/SKILL.md  # スキル定義（agentskills.io spec 準拠）
 ├── user/                            # 個人ユーザースコープ設定（非 APM・symlink 配布）
 │   └── agents/<role>.md             # 役割定義（researcher / designer / critic）。~/.claude/agents/ へファイル単位 symlink
+├── skills-mcp/                      # skill を MCP で配るサーバーとイメージ（ADR 0030）。イメージは CI が ghcr に公開
 ├── CONTEXT.md                       # 用語集
 └── docs/
     ├── internal/specs/              # dotagents 全体に関わる仕様書（最初の 1 本を書くときに作る）

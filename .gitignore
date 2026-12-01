@@ -9,3 +9,6 @@ apm_modules/
 # Secrets (never commit)
 .env
 *.local.*
+
+# skills-mcp の依存（npm ci で入れる）
+node_modules/
