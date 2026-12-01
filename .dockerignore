@@ -1,0 +1,8 @@
+# skills-mcp/Dockerfile のビルドに要るものだけをコンテキストに入れる（ADR 0030）
+*
+!apm.yml
+!packages
+!skills-mcp/select_skills.py
+!skills-mcp/server.mjs
+!skills-mcp/package.json
+!skills-mcp/package-lock.json

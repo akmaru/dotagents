@@ -128,13 +128,12 @@ main への PR のうち、サーバーのコード、Dockerfile、選び出し�
 
 ### Confirmation
 
-この ADR の時点では、サーバー、Dockerfile、ワークフロー、選び出しのスクリプトのどれも未実装で、決定を
-確かめるチェックはまだ存在しない。実装するときに次のチェックを足す。
-
-* `tests/` の pytest: 選び出しの結果が、`marketplace.packages` のローカルのパッケージの集合と一致すること。
-  バイナリと symlink が含まれないこと。Claude Code の上限を超えないこと
-* `skills-mcp-image.yml` の `build-and-verify`: 起動したイメージから `skills/list` と `SKILL.md` の読み込みが
-  成功すること
+* `tests/test_skills_mcp.py`（`test.yml` の `test` ジョブ）: 選び出しの結果が、`marketplace.packages` のローカルの
+  パッケージの集合と一致すること。バイナリ・symlink・`__pycache__` が含まれないこと。Claude Code の上限を超えないこと。
+  skill のディレクトリが見つからないときに、黙って減らさずに失敗すること
+* `.github/workflows/skills-mcp-image.yml` の `build-and-verify`: 起動したイメージに `skills-mcp/verify.mjs` で
+  つなぎ、`skills/list` の一覧が焼き込んだ skill のディレクトリと一致すること、すべての `SKILL.md` が読めて
+  サイズと digest の検証が通ることを、アーキテクチャごとに確かめる
 
 既存の `tests/test_apm.py` は、マーケットプレイスのローカルのパッケージと `packages/` のディレクトリ、
 マーケットプレイスでの名前とパッケージの名前が一致することを検証している。選び出しが前提にする
