@@ -71,8 +71,8 @@ exercise them against a throwaway HOME).
 | `mcp/` | MCP server config, synced to Claude Code / Desktop / VS Code / GitLab Duo — see [mcp/README.md](mcp/README.md) |
 | `hindsight/` | [Hindsight](https://github.com/vectorize-io/hindsight) agent memory: server and client setup — see [hindsight/README.md](hindsight/README.md) |
 
-`install.sh` also runs `hindsight/install-client.sh`. The server itself runs on AWS (`hindsight/aws`,
-`hindsight/compose`); the client only needs the API key registered locally (Keychain / libsecret / file — the
+`install.sh` also runs `hindsight/install-client.sh`. The server itself runs on a k3s cluster managed in
+[akmaru/ai-cluster](https://github.com/akmaru/ai-cluster) (private); the client only needs the API key registered locally (Keychain / libsecret / file — the
 script prints the options and skips itself when the key is missing, so the rest of the install still completes).
 
 - `AGENTS.md` is the single source of truth. `CLAUDE.md` imports it without duplication

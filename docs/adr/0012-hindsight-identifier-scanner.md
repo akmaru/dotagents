@@ -108,6 +108,6 @@ SNS でメールを飛ばす案もあったが、Terraform に topic と IAM を
 
 ## More Information
 
-* 検出ルールと限界: [hindsight/scanner/README.md](../../hindsight/scanner/README.md)
+* 検出ルールと限界: akmaru/ai-cluster（private）の `apps/hindsight/scanner/README.md`（2026-12-01 に scanner ごと移した。テストも同じリポジトリの `tests/test_scanner.py` に移した）
 * 根本原因の記述: [hindsight/README.md](../../hindsight/README.md) の「既知の罠」
 * consolidation のモデルを上げた経緯: [#23](https://github.com/akmaru/dotagents/pull/23)

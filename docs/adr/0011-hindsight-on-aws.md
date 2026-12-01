@@ -1,10 +1,16 @@
 ---
-status: accepted
+status: superseded by akmaru/ai-cluster ADR-0002
 date: 2026-09-20
 decision-makers: akmaru
 ---
 
 # Hindsight サーバーは AWS の EC2 1 台に Docker Compose で常駐させ、公開 HTTPS + API キーで繋ぐ
+
+> **この ADR の決定は、private リポジトリ [akmaru/ai-cluster](https://github.com/akmaru/ai-cluster) の ADR 0002
+> （EC2 1 台の k3s に Argo CD と ESO を載せる）で覆されている。** 2026-12-01 に Hindsight をそのクラスタへ移し、
+> `hindsight/aws`・`hindsight/compose`・`hindsight/scanner` を削除した。EC2 1 台・データ用 EBS の付け替え・
+> DLM のスナップショット・SSM の秘密・公開 HTTPS + API キーという骨格は引き継がれている。Terraform の state も
+> ai-cluster 用のキーに移したので、旧構成のコミットに戻して apply してはならない。
 
 ## Context and Problem Statement
 
