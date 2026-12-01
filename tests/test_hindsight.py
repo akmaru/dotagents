@@ -3,8 +3,7 @@ Validate the Hindsight setup assets under hindsight/.
 
 install-client.sh only writes a small JSON fragment (no network, no process
 launch), so running it against a throwaway HOME/XDG_CONFIG_HOME fully exercises
-it. The server side (compose/, aws/) talks to Docker and AWS and is therefore
-only checked structurally.
+it. The server side lives in akmaru/ai-cluster and is tested there.
 """
 
 import json
@@ -22,7 +21,6 @@ SHELL_SCRIPTS = [
     "api-key.sh",
     "install-client.sh",
     "control-plane.sh",
-    "compose/deploy.sh",
 ]
 
 # api-key.sh is sourced by the other scripts, not invoked: it needs neither the
@@ -213,55 +211,3 @@ def test_committed_mcp_json_matches_default_url():
     assert data["servers"]["hindsight"]["url"] == DEFAULT_URL
     assert data["servers"]["hindsight"]["type"] == "http"
     assert data["servers"]["hindsight"]["headers"]["Authorization"].startswith("Bearer ")
-
-
-class TestServerAssets:
-    """The AWS deployment (hindsight/compose + hindsight/aws) is only checked
-    structurally: nothing here talks to Docker or AWS."""
-
-    COMPOSE_DIR = HINDSIGHT_DIR / "compose"
-    AWS_DIR = HINDSIGHT_DIR / "aws"
-
-    def test_compose_is_valid_yaml_with_expected_services(self):
-        yaml = pytest.importorskip("yaml")
-        data = yaml.safe_load((self.COMPOSE_DIR / "docker-compose.yml").read_text())
-        assert set(data["services"]) == {"caddy", "hindsight-api", "postgres", "scanner"}
-
-    def test_compose_enables_api_key_auth(self):
-        """The public endpoint must not be reachable without the tenant API key."""
-        text = (self.COMPOSE_DIR / "docker-compose.yml").read_text()
-        assert "ApiKeyTenantExtension" in text
-        assert "HINDSIGHT_API_TENANT_API_KEY" in text
-
-    def test_compose_pins_known_traps(self):
-        """Each of these guards a documented misbehaviour (README: 既知の罠)."""
-        compose = (self.COMPOSE_DIR / "docker-compose.yml").read_text()
-        assert "HINDSIGHT_API_LLM_PROVIDER: anthropic" in compose, "unset provider falls back to openai -> 401"
-        assert "HINDSIGHT_API_LLM_OUTPUT_LANGUAGE" not in compose, "pinning the output language strips identifier protection (ADR 0019)"
-        assert "HINDSIGHT_API_REFLECT_LLM_MODEL: claude-sonnet-5" in compose, "haiku fabricates on reflect"
-        assert "HINDSIGHT_API_REFLECT_WALL_TIMEOUT: 900" in compose, "the 300s default cuts off normal page builds"
-
-    def test_env_is_ignored(self):
-        assert ".env" in (self.COMPOSE_DIR / ".gitignore").read_text().split()
-
-    def test_backend_and_tfvars_are_ignored(self):
-        """Account-specific values live outside this public repo."""
-        ignored = (self.AWS_DIR / ".gitignore").read_text().split()
-        assert "backend.hcl" in ignored
-        assert "terraform.tfvars" in ignored
-        assert (self.AWS_DIR / "backend.hcl.example").is_file()
-        assert (self.AWS_DIR / "terraform.tfvars.example").is_file()
-
-    def test_terraform_validate(self):
-        import shutil
-
-        if shutil.which("terraform") is None:
-            pytest.skip("terraform not installed")
-        run = lambda *args: subprocess.run(  # noqa: E731
-            ["terraform", *args], cwd=self.AWS_DIR, capture_output=True, text=True
-        )
-        assert run("fmt", "-check", "-recursive").returncode == 0, "run `terraform fmt`"
-        init = run("init", "-backend=false", "-input=false")
-        assert init.returncode == 0, init.stderr
-        validate = run("validate")
-        assert validate.returncode == 0, validate.stderr
