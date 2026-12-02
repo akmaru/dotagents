@@ -52,6 +52,8 @@ claude mcp add --transport http --scope user akmaru-dotagents https://skills.akm
 claude mcp list   # akmaru-dotagents shows as Connected
 ```
 
+- The server is also in `mcp/master-mcp.json`, so `sync-mcp.sh` (run by `./install.sh`) registers it for Claude Code,
+  VS Code and GitLab Duo under the same name. The command above is for machines without this setup.
 - With `--scope user`, the server is available in every repository you start Claude Code in.
 - Restart Claude Code, then check that `/mcp` shows `akmaru-dotagents` as connected and that `/skills` lists the
   dotagents skills.

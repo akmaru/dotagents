@@ -176,3 +176,13 @@ class TestInstall:
         assert (tmp_path / ".config" / "mcp" / "master-mcp.d").is_dir(), (
             "the include dir must exist so other repos can drop configs into it"
         )
+
+
+class TestMasterConfig:
+    def test_serves_dotagents_skills(self):
+        """README の「Use via MCP」と同じ名前と URL で、skill 配信サーバーを各ツールに配る（ADR 0030）。"""
+        servers = json.loads((MCP_DIR / "master-mcp.json").read_text())["servers"]
+        assert servers["akmaru-dotagents"] == {
+            "type": "http",
+            "url": "https://skills.akmaru.dev/mcp",
+        }
