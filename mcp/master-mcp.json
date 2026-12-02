@@ -6,6 +6,10 @@
       "args": [
         "@drawio/mcp"
       ]
+    },
+    "akmaru-dotagents": {
+      "type": "http",
+      "url": "https://skills.akmaru.dev/mcp"
     }
   }
 }
