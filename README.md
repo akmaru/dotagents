@@ -38,6 +38,37 @@ apm install -g grill-me@dotagents
 apm install grill-me@dotagents
 ```
 
+### Use via MCP (`https://skills.akmaru.dev/mcp`)
+
+APM でインストールしなくても、MCP の Skills 拡張で配っている skill を使える。配るのは、ルートの `apm.yml` の
+`marketplace.packages` のうち `./packages/` にあるものだけで、名前には `dotagents` の接頭辞が付く
+（[skills-mcp/README.md](skills-mcp/README.md)、[ADR 0030](docs/adr/0030-skills-mcp-server-image-in-dotagents.md)）。
+サーバーに認証は無い。
+
+**Claude Code**（[Claude Code: MCP](https://code.claude.com/docs/en/mcp)）
+
+```bash
+claude mcp add --transport http --scope user akmaru-dotagents https://skills.akmaru.dev/mcp
+claude mcp list   # akmaru-dotagents が Connected になる
+```
+
+- `--scope user` にすると、どのリポジトリで起動しても使える。
+- Claude Code を起動し直し、`/mcp` で `akmaru-dotagents` がつながっていること、`/skills` に dotagents の skill が
+  出ることを確かめる。
+- APM でも同じ skill を入れているマシンでは、同じ skill が 2 つの経路から見える。MCP 経由の動きを確かめるときは、
+  APM で入れていないマシンで試すと区別しやすい。
+
+**claude.ai**（[Get started with custom connectors using remote MCP](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)）
+
+1. claude.ai の「Customize」（設定）→「Connectors」を開き、「Add custom connector」を押す。
+2. 名前（例: `akmaru-dotagents`）と URL `https://skills.akmaru.dev/mcp` を入れる。認証は「なし」にする。
+3. 新しいチャットでコネクタが有効になっていることを確かめ、skill を名指しで使うよう頼む。
+
+- 個人の Pro / Max プランは自分で追加できる。Team / Enterprise プランは Owner が組織の設定から追加する。
+- 認証の設定は後から変えられない。変えるときは、コネクタを削除して追加し直す。
+- claude.ai は、手元の端末ではなく Anthropic のクラウドからサーバーにつなぐ。そのため、サーバーはインターネットから
+  届く必要がある。
+
 ## User-level agent config (`user/`)
 
 `user/` holds personal user-scope config for Claude Code. It is **not** an
