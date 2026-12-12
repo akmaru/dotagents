@@ -42,7 +42,7 @@ jobs:
         run: uv run pytest tests/ -v
 
   # Windows では install.sh を Git Bash で動かす（docs/adr/0031）。Windows に分岐を持つのは
-  # user/install.sh と mcp/ のスクリプトだけなので、その 2 本のテストに絞る。
+  # user/install.sh・mcp/ のスクリプト・claude-context.py なので、そのテストに絞る。
   # ランナーは管理者で動くので、開発者モード無しでも native symlink を作れる。
   test-windows:
     runs-on: windows-latest
@@ -64,4 +64,4 @@ jobs:
       - name: Run install tests
         env:
           PYTHONUTF8: "1"
-        run: uv run pytest tests/test_install.py tests/test_mcp_sync.py -v
+        run: uv run pytest tests/test_install.py tests/test_mcp_sync.py tests/test_context_budget.py -v

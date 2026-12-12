@@ -115,6 +115,8 @@ def test_parse_context_markdown_tolerates_missing_sections():
 
 def test_project_slug_matches_claude_projects_dir():
     assert cc.project_slug("/Users/maru/ghq/github.com/akmaru/dotagents") == "-Users-maru-ghq-github-com-akmaru-dotagents"
+    # Windows の cwd も区切り・ドライブの : を置き換え、相対の 1 要素にする（docs/adr/0031）
+    assert cc.project_slug(r"C:\Users\maru4\dotagents") == "C--Users-maru4-dotagents"
 
 
 # --- transcript ------------------------------------------------------------

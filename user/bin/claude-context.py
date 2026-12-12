@@ -52,8 +52,11 @@ def projects_dir() -> Path:
 
 
 def project_slug(cwd: str) -> str:
-    """Claude Code が ~/.claude/projects/ 配下に使うディレクトリ名と同じ変換。"""
-    return re.sub(r"[/.]", "-", cwd)
+    """Claude Code が ~/.claude/projects/ 配下に使うディレクトリ名と同じ変換。
+
+    Windows の cwd（C:\\Users\\x）は \\ と : も置き換える。残すと絶対パスのまま data_dir() に連結され、
+    Path の連結が前を捨てて cwd 直下にスナップショットを書いてしまう（docs/adr/0031）。"""
+    return re.sub(r"[/\\.:]", "-", cwd)
 
 
 def parse_tokens(text: str) -> int:
