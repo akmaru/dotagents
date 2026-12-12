@@ -56,7 +56,10 @@ Windows でだけ次の差分を持つ。
 * Good: 配り方と台帳（settings.json のマージ・hook の登録）が Linux と同じコードを通る。
 * Good: repo の編集が symlink 経由ですぐ反映される。`/workflows` の保存ダイアログが symlink を拒否する前提も保たれる。
 * Bad: Windows では開発者モードの有効化（管理者権限が 1 回要る）が前提になる。
-* Bad: `jq` の shim は Windows にしか無い分岐で、Linux の CI では検証されない。
+* Bad: Windows にしか無い分岐（symlink の確認・`jq` の shim・`cmd /c`）は Linux のジョブでは通らない。
+  `test.yml` の `test-windows` ジョブ（windows-latest）が `tests/test_install.py` と `tests/test_mcp_sync.py` を
+  Git Bash で走らせて検証する。テストは Windows でも実行した開発機の設定に触れないよう、`HOME` に加えて
+  `USERPROFILE`（apm がホームを決める）と `APPDATA`（VS Code の設定の置き場）も一時ディレクトリに向ける。
 
 ## Pros and Cons of the Options
 

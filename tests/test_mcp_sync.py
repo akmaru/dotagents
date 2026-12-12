@@ -17,6 +17,11 @@ from pathlib import Path
 
 import pytest
 
+# Windows では subprocess が PATH より先に System32 を探すので、"bash" が WSL のランチャーに解決されうる。
+# PATH 上の bash（Git Bash）を明示する（docs/adr/0031）。
+BASH = shutil.which("bash") or "bash"
+IS_WINDOWS = platform.system() == "Windows"
+
 ROOT = Path(__file__).parent.parent
 MCP_DIR = ROOT / "mcp"
 SYNC_SH = MCP_DIR / "sync-mcp.sh"
@@ -47,6 +52,8 @@ def _env(home: Path) -> dict:
         "HOME": str(home),
         "XDG_CONFIG_HOME": str(home / ".config"),
         "XDG_BIN_HOME": str(home / ".local" / "bin"),
+        # Windows では VS Code の設定を %APPDATA% 配下に書く。本物の設定に触れないよう差し替える
+        "APPDATA": str(home / "AppData" / "Roaming"),
     }
 
 
@@ -58,16 +65,25 @@ def _write_master(home: Path, config: dict) -> None:
 
 def _sync(home: Path, target: str = "claude"):
     return subprocess.run(
-        ["bash", str(SYNC_SH), target],
+        [BASH, str(SYNC_SH), target],
         env=_env(home),
         capture_output=True,
         text=True,
     )
 
 
+def _cmdline(server: dict) -> tuple[str, list]:
+    """同期後のサーバーから元の (command, args) を取り出す。Windows では cmd /c を外す。"""
+    if IS_WINDOWS and server.get("command") == "cmd":
+        return server["args"][1], server["args"][2:]
+    return server["command"], server.get("args", [])
+
+
 def _vscode_config(home: Path) -> Path:
     if platform.system() == "Darwin":
         return home / "Library" / "Application Support" / "Code" / "User" / "mcp.json"
+    if IS_WINDOWS:
+        return home / "AppData" / "Roaming" / "Code" / "User" / "mcp.json"
     return home / ".config" / "Code" / "User" / "mcp.json"
 
 
@@ -80,12 +96,22 @@ def synced(tmp_path):
 
 
 class TestEnrichment:
+    @pytest.mark.skipif(IS_WINDOWS, reason="Windows では解決せず cmd /c で包む（test_command_wrapped_with_cmd_on_windows）")
     def test_command_path_is_resolved(self, synced):
         """Claude Code gets no shell PATH, so bare commands must be made absolute."""
         assert synced["test-server"]["command"].endswith("/echo"), (
             "a bare command must be resolved to an absolute path"
         )
 
+    @pytest.mark.skipif(not IS_WINDOWS, reason="Windows だけの分岐（docs/adr/0031）")
+    def test_command_wrapped_with_cmd_on_windows(self, synced):
+        """npx などの .cmd ラッパーを起動できるよう cmd /c で包み、Git Bash の PATH は注入しない。"""
+        server = synced["test-server"]
+        assert server["command"] == "cmd"
+        assert server["args"] == ["/c", "echo", "test"]
+        assert "PATH" not in server.get("env", {})
+
+    @pytest.mark.skipif(IS_WINDOWS, reason="Windows では Git Bash の PATH はネイティブのプロセスに通じない")
     def test_path_injected_for_stdio(self, synced):
         assert "PATH" in synced["test-server"]["env"], (
             "stdio servers spawn a process and need PATH"
@@ -121,11 +147,11 @@ class TestIncludes:
         return json.loads((tmp_path / ".claude.json").read_text())["mcpServers"]
 
     def test_include_overrides_master(self, overridden):
-        assert overridden["test-server"]["command"].endswith("/ls")
+        assert _cmdline(overridden["test-server"])[0].endswith("ls")
 
     def test_override_replaces_entirely(self, overridden):
         """Includes replace a server wholesale rather than shallow-merging it."""
-        assert overridden["test-server"]["args"] == ["-la"]
+        assert _cmdline(overridden["test-server"])[1] == ["-la"]
 
     def test_other_servers_survive(self, overridden):
         assert "memory" in overridden, "an include must not drop unrelated servers"
@@ -162,7 +188,7 @@ class TestTargets:
 class TestInstall:
     def test_links_master_and_cli(self, tmp_path):
         result = subprocess.run(
-            ["bash", str(INSTALL_SH)],
+            [BASH, str(INSTALL_SH)],
             env=_env(tmp_path),
             capture_output=True,
             text=True,

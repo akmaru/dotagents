@@ -40,3 +40,28 @@ jobs:
           DOTAGENTS_E2E_REMOTE: ${{ github.event.pull_request.head.repo.full_name || github.repository }}@${{ github.event.pull_request.head.sha || github.sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: uv run pytest tests/ -v
+
+  # Windows では install.sh を Git Bash で動かす（docs/adr/0031）。Windows に分岐を持つのは
+  # user/install.sh と mcp/ のスクリプトだけなので、その 2 本のテストに絞る。
+  # ランナーは管理者で動くので、開発者モード無しでも native symlink を作れる。
+  test-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Sync dev tools
+        run: uv sync
+
+      - name: Ensure jq
+        run: command -v jq.exe || choco install jq -y --no-progress
+
+      # PYTHONUTF8: Windows の既定のエンコーディング（cp1252 など）では UTF-8 のスクリプトを読めない
+      - name: Run install tests
+        env:
+          PYTHONUTF8: "1"
+        run: uv run pytest tests/test_install.py tests/test_mcp_sync.py -v

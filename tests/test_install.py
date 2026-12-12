@@ -9,10 +9,21 @@ network, so sandboxing HOME fully exercises it.
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+
+# Windows では subprocess が PATH より先に System32 を探すので、"bash" が WSL のランチャーに解決されうる。
+# PATH 上の bash（Git Bash）を明示する（docs/adr/0031）。
+BASH = shutil.which("bash") or "bash"
+
+
+def _home_env(home: Path) -> dict:
+    """HOME を差し替える。Windows では apm などの Python 製 CLI が USERPROFILE からホームを決めるので、
+    それも同じ一時ディレクトリに向け、実行した開発機の ~/.apm や ~/.claude に触れないようにする。"""
+    return {"HOME": str(home), "USERPROFILE": str(home)}
 
 ROOT = Path(__file__).parent.parent
 USER_DIR = ROOT / "user"
@@ -34,12 +45,12 @@ def _run_install(home: Path):
     # plugin install は GitHub から clone・ビルドするため、テストは常に抑止する
     env = {
         **os.environ,
-        "HOME": str(home),
+        **_home_env(home),
         "DOTAGENTS_SKIP_HERDR_INTEGRATION": "1",
         "DOTAGENTS_SKIP_HERDR_PLUGINS": "1",
     }
     return subprocess.run(
-        ["bash", str(INSTALL_SH)],
+        [BASH, str(INSTALL_SH)],
         env=env,
         capture_output=True,
         text=True,
@@ -262,8 +273,8 @@ def test_declared_plugins_are_installed_with_their_pinned_ref(tmp_path):
     home.mkdir()
 
     result = subprocess.run(
-        ["bash", str(INSTALL_SH)],
-        env={**os.environ, "HOME": str(home), "PATH": f"{bin_dir}:{os.environ['PATH']}"},
+        [BASH, str(INSTALL_SH)],
+        env={**os.environ, **_home_env(home), "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"},
         capture_output=True,
         text=True,
     )
@@ -288,11 +299,11 @@ def test_plugin_install_is_skippable(tmp_path):
     home.mkdir()
 
     result = subprocess.run(
-        ["bash", str(INSTALL_SH)],
+        [BASH, str(INSTALL_SH)],
         env={
             **os.environ,
-            "HOME": str(home),
-            "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            **_home_env(home),
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
             "DOTAGENTS_SKIP_HERDR_PLUGINS": "1",
         },
         capture_output=True,
@@ -350,7 +361,7 @@ def test_agents_md_skill_is_apm_installed_from_checkout(installed, name):
     assert deployed.is_file() and not deployed.is_symlink(), "apm はコピーで配置する"
     assert deployed.read_text() == source.read_text()
     user_manifest = (installed / ".apm" / "apm.yml").read_text()
-    assert str(ROOT / "packages" / name) in user_manifest, "ユーザースコープの依存は checkout の絶対パス"
+    assert (ROOT / "packages" / name).as_posix() in user_manifest, "ユーザースコープの依存は checkout の絶対パス"
 
 
 def test_agents_md_skill_dependency_is_not_duplicated_on_rerun(tmp_path):
@@ -358,7 +369,7 @@ def test_agents_md_skill_dependency_is_not_duplicated_on_rerun(tmp_path):
     assert _run_install(tmp_path).returncode == 0
     user_manifest = (tmp_path / ".apm" / "apm.yml").read_text()
     for name in _agents_md_skills():
-        assert user_manifest.count(str(ROOT / "packages" / name)) == 1
+        assert user_manifest.count((ROOT / "packages" / name).as_posix()) == 1
 
 
 # --- workflow-graph hooks（docs/adr/0020） ---
