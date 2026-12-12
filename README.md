@@ -100,6 +100,17 @@ Installs the Claude Code CLI, then runs `user/install.sh`, `mcp/install.sh` and 
 to this top-level script so the ones it calls stay purely local (which is what lets `tests/test_install.py`
 exercise them against a throwaway HOME).
 
+On Windows, run the same script from Git Bash ([ADR 0031](docs/adr/0031-windows-install-via-git-bash.md)).
+Enable Developer Mode first (Settings > System > For developers) so `ln -s` can create native symlinks,
+and install the prerequisites:
+
+```bash
+winget install jqlang.jq     # the script links a shim that makes jq.exe print LF
+uv tool install apm-cli
+uv python install --default  # puts python3 on PATH for claude-context.py
+./install.sh
+```
+
 | Path | Purpose |
 |------|---------|
 | `mcp/` | MCP server config, synced to Claude Code / Desktop / VS Code / GitLab Duo — see [mcp/README.md](mcp/README.md) |

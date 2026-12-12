@@ -14,7 +14,13 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # --- Claude Code CLI ---
-curl -fsSL https://claude.ai/install.sh | bash
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    # Windows (Git Bash): install.sh は Unix 用なので PowerShell 版のインストーラを使う（docs/adr/0031）
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex" ;;
+  *)
+    curl -fsSL https://claude.ai/install.sh | bash ;;
+esac
 
 # --- ユーザーレベル設定 ---
 "${ROOT_DIR}/user/install.sh"

@@ -9,6 +9,33 @@ set -euo pipefail
 USER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "${USER_DIR}")"
 
+# --- Windows (Git Bash) ---
+# Git Bash の ln -s は既定で symlink ではなくコピーを作る。nativestrict で NTFS の symlink を作らせ、
+# 作れないとき（開発者モード無効）はコピーで黙って続けずに止める（docs/adr/0031）。
+IS_WINDOWS=0
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) IS_WINDOWS=1 ;;
+esac
+if [ "${IS_WINDOWS}" = "1" ]; then
+  export MSYS=winsymlinks:nativestrict
+  probe="$(mktemp -d)"
+  if ! ln -s "${USER_DIR}/AGENTS.md" "${probe}/probe" 2>/dev/null; then
+    rm -rf "${probe}"
+    echo "symlink を作れません。Windows の開発者モードを有効にしてください" >&2
+    echo "  （設定 > システム > 開発者向け > 開発者モード）" >&2
+    exit 1
+  fi
+  rm -rf "${probe}"
+  if ! command -v jq.exe >/dev/null 2>&1; then
+    echo "jq が必要です（winget install jqlang.jq）" >&2
+    exit 1
+  fi
+  # jq.exe の CRLF 出力を LF にする shim。以降の jq（このスクリプト自身と hook）はこれを通る
+  mkdir -p "${HOME}/.local/bin"
+  ln -sfn "${USER_DIR}/bin/windows/jq" "${HOME}/.local/bin/jq"
+  jq() { "${HOME}/.local/bin/jq" "$@"; }
+fi
+
 if ! command -v jq >/dev/null 2>&1; then
   echo "jq が必要です（settings.json のマージに使用）" >&2
   exit 1

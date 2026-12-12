@@ -12,6 +12,11 @@ MCP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/mcp"
 BIN_DIR="${XDG_BIN_HOME:-${HOME}/.local/bin}"
 
+# Windows (Git Bash) では ln -s が既定でコピーになるので NTFS の symlink を強制する（docs/adr/0031）
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) export MSYS=winsymlinks:nativestrict ;;
+esac
+
 mkdir -p "${CONFIG_DIR}/master-mcp.d" "${BIN_DIR}"
 
 ln -sfn "${MCP_DIR}/master-mcp.json" "${CONFIG_DIR}/master-mcp.json"

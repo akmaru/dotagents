@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#
+# Windows (Git Bash) 用の jq shim。user/install.sh が Windows でだけ ~/.local/bin/jq へ symlink する。
+#
+# ネイティブの jq.exe は出力の改行を CRLF にするため、`$(jq -r ...)` で受けた値の末尾に \r が残り、
+# hook やスクリプトの比較が壊れる。--binary（Windows ビルドだけが持つ）で LF のまま出させる（docs/adr/0031）。
+# ~/.local/bin は PATH で jq.exe の置き場より前にあるので、`jq` はこの shim に、`jq.exe` は本体に解決される。
+#
+exec jq.exe --binary "$@"

@@ -1,0 +1,3 @@
+# Windows (core.autocrlf=true) でも LF で checkout する。
+# Git Bash で実行するシェルスクリプトや hook が CRLF だと bash が読めない（docs/adr/0031）。
+* text=auto eol=lf

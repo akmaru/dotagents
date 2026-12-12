@@ -18,7 +18,14 @@ set -euo pipefail
 # Configuration
 # ============================================================
 
+XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"
 MASTER_CONFIG="${XDG_CONFIG_HOME}/mcp/master-mcp.json"
+
+# Windows (Git Bash): ツールはネイティブの Windows プロセスとして MCP サーバーを起動する（docs/adr/0031）
+IS_WINDOWS=0
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) IS_WINDOWS=1 ;;
+esac
 
 # Claude Code: mcpServers key in ~/.claude.json
 CLAUDE_CODE_CONFIG="${HOME}/.claude.json"
@@ -26,9 +33,11 @@ CLAUDE_CODE_CONFIG="${HOME}/.claude.json"
 # VS Code: user-level mcp.json
 # macOS:  ~/Library/Application Support/Code/User/mcp.json
 # Linux:  $XDG_CONFIG_HOME/Code/User/mcp.json
-# Windows (WSL): adjust accordingly
+# Windows: %APPDATA%\Code\User\mcp.json
 if [[ "$(uname)" == "Darwin" ]]; then
     VSCODE_MCP_CONFIG="${HOME}/Library/Application Support/Code/User/mcp.json"
+elif [[ "$IS_WINDOWS" == "1" && -n "${APPDATA:-}" ]]; then
+    VSCODE_MCP_CONFIG="$(cygpath -u "$APPDATA")/Code/User/mcp.json"
 else
     VSCODE_MCP_CONFIG="${XDG_CONFIG_HOME}/Code/User/mcp.json"
 fi
@@ -62,6 +71,7 @@ check_jq() {
         log_error "jq not found. Please install it:"
         echo "  macOS:  brew install jq"
         echo "  Ubuntu: sudo apt install jq"
+        echo "  Windows: winget install jqlang.jq"
         exit 1
     fi
 }
@@ -139,6 +149,16 @@ enrich_servers() {
     local servers_file="$1"
     local shell_path
     shell_path=$(get_shell_path)
+
+    # Windows では Git Bash の絶対パス（/c/...）も ':' 区切りの PATH もネイティブのプロセスには通じない。
+    # 解決と PATH の注入はせず、npx などの .cmd ラッパーを起動できるよう cmd /c で包む。
+    if [[ "$IS_WINDOWS" == "1" ]]; then
+        log_info "Enriching server configs (wrapping stdio commands with cmd /c)"
+        jq 'map_values(if (.command // "") != "" and .command != "cmd"
+                       then .args = ["/c", .command] + (.args // []) | .command = "cmd"
+                       else . end)' "$servers_file"
+        return
+    fi
 
     log_info "Enriching server configs (resolving paths, adding PATH)"
 
