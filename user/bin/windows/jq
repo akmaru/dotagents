@@ -6,4 +6,8 @@
 # hook やスクリプトの比較が壊れる。--binary（Windows ビルドだけが持つ）で LF のまま出させる（docs/adr/0031）。
 # ~/.local/bin は PATH で jq.exe の置き場より前にあるので、`jq` はこの shim に、`jq.exe` は本体に解決される。
 #
-exec jq.exe --binary "$@"
+# winget が PATH を足す前に起動したシェル（再起動前の Claude Code など）でも動くよう、winget の置き場も見る。
+if command -v jq.exe >/dev/null 2>&1; then
+  exec jq.exe --binary "$@"
+fi
+exec "${LOCALAPPDATA:-${HOME}/AppData/Local}/Microsoft/WinGet/Links/jq.exe" --binary "$@"
