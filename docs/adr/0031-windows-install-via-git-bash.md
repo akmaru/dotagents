@@ -26,7 +26,11 @@ Windows 用に別のスクリプトを書くか、既存のスクリプトを Wi
 * 配り方（symlink で編集を即時反映、settings.json はマージ）を Linux と同じに保ちたい
   （[ADR 0004](0004-user-config-distribution-symlink-import.md)、[ADR 0009](0009-settings-json-merge.md)）
 * スクリプトを 2 系統に分けて保守したくない
-* Claude Code for Windows は Git Bash を前提にしており、hook もそこで動く
+* Claude Code for Windows は Git Bash があれば hook と statusLine をその上で動かし、無ければ PowerShell で動かす
+  （[hooks](https://code.claude.com/docs/en/hooks.md) の Command hook fields、
+  [statusline](https://code.claude.com/docs/en/statusline.md) の Windows configuration）。
+  Git Bash は Claude Code の必須要件ではない（[setup](https://code.claude.com/docs/en/setup.md)）。
+  dotagents の hook と statusLine は bash スクリプトなので、dotagents が Git Bash を前提にする
 
 ## Considered Options
 
@@ -49,14 +53,23 @@ Windows でだけ次の差分を持つ。
 * `mcp/sync-mcp.sh` は Windows では command の解決と PATH の注入をせず、stdio サーバーを
   `cmd /c <command>` で包む。VS Code の設定は `%APPDATA%\Code\User\mcp.json` に書く。
 * ルートの `install.sh` は Claude Code CLI を PowerShell 版のインストーラ（`install.ps1`）で入れる。
-* herdr は Windows に無いので、既存の `command -v herdr` の分岐でスキップされる。
+* herdr には Windows 版がある。Windows の herdr は `XDG_CONFIG_HOME` が未設定なら `%APPDATA%\herdr\config.toml` を読み、
+  `~/.config/herdr` は読まない（一時ディレクトリの config を `herdr config check` に読ませて確かめた）。
+  そこで `user/install.sh` は Windows では config を symlink せず、`user/herdr/config.toml` の末尾に
+  `[terminal] default_shell`（実行中の Git Bash の `bash.exe`）を足したものを `%APPDATA%\herdr\config.toml` に書く。
+  `default_shell` は Windows のパスなので、Linux / macOS と共有する `user/herdr/config.toml` には置けない。
+  herdr のオンボーディングが書いた既存の config は、Linux と同じく `config.toml.pre-dotagents` へ退避する。
+  `scripts/` は Linux と同じ `~/.config/herdr/scripts` へ symlink する。config.toml のカスタムコマンドが
+  `$HOME/.config/herdr/scripts` を指すため。読まれない `~/.config/herdr/config.toml` のリンクは消す。
 
 ### Consequences
 
 * Good: 配り方と台帳（settings.json のマージ・hook の登録）が Linux と同じコードを通る。
 * Good: repo の編集が symlink 経由ですぐ反映される。`/workflows` の保存ダイアログが symlink を拒否する前提も保たれる。
 * Bad: Windows では開発者モードの有効化（管理者権限が 1 回要る）が前提になる。
-* Bad: Windows にしか無い分岐（symlink の確認・`jq` の shim・`cmd /c`）は Linux のジョブでは通らない。
+* Bad: Windows の herdr の config.toml だけはコピーなので、`user/herdr/config.toml` を編集・pull したら
+  `user/install.sh` の再実行が要る。
+* Bad: Windows にしか無い分岐（symlink の確認・`jq` の shim・`cmd /c`・herdr の config の生成）は Linux のジョブでは通らない。
   `test.yml` の `test-windows` ジョブ（windows-latest）が `tests/test_install.py` と `tests/test_mcp_sync.py` を
   Git Bash で走らせて検証する。テストは Windows でも実行した開発機の設定に触れないよう、`HOME` に加えて
   `USERPROFILE`（apm がホームを決める）と `APPDATA`（VS Code の設定の置き場）も一時ディレクトリに向ける。

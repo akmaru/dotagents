@@ -8,6 +8,7 @@ network, so sandboxing HOME fully exercises it.
 
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -18,12 +19,14 @@ import pytest
 # Windows では subprocess が PATH より先に System32 を探すので、"bash" が WSL のランチャーに解決されうる。
 # PATH 上の bash（Git Bash）を明示する（docs/adr/0031）。
 BASH = shutil.which("bash") or "bash"
+IS_WINDOWS = platform.system() == "Windows"
 
 
 def _home_env(home: Path) -> dict:
     """HOME を差し替える。Windows では apm などの Python 製 CLI が USERPROFILE からホームを決めるので、
-    それも同じ一時ディレクトリに向け、実行した開発機の ~/.apm や ~/.claude に触れないようにする。"""
-    return {"HOME": str(home), "USERPROFILE": str(home)}
+    それも同じ一時ディレクトリに向け、実行した開発機の ~/.apm や ~/.claude に触れないようにする。
+    Windows の herdr の config は %APPDATA% 配下に書くので、APPDATA も一時ディレクトリに向ける（docs/adr/0031）。"""
+    return {"HOME": str(home), "USERPROFILE": str(home), "APPDATA": str(home / "AppData" / "Roaming")}
 
 ROOT = Path(__file__).parent.parent
 USER_DIR = ROOT / "user"
@@ -34,9 +37,11 @@ EXPECTED_LINKS = {
     ".claude/AGENTS.md": "AGENTS.md",
     ".claude/CLAUDE.md": "CLAUDE.md",
     ".claude/rules": "rules",
-    ".config/herdr/config.toml": "herdr/config.toml",
     ".config/herdr/scripts": "herdr/scripts",
 }
+# Windows の herdr は ~/.config/herdr を読まないので、config.toml は symlink せず %APPDATA% に生成する（docs/adr/0031）
+if not IS_WINDOWS:
+    EXPECTED_LINKS[".config/herdr/config.toml"] = "herdr/config.toml"
 
 
 def _run_install(home: Path):
@@ -49,6 +54,7 @@ def _run_install(home: Path):
         "DOTAGENTS_SKIP_HERDR_INTEGRATION": "1",
         "DOTAGENTS_SKIP_HERDR_PLUGINS": "1",
     }
+    env.pop("XDG_CONFIG_HOME", None)
     return subprocess.run(
         [BASH, str(INSTALL_SH)],
         env=env,
@@ -239,6 +245,7 @@ def test_replaces_stale_symlink(tmp_path):
     assert not (claude_dir / "rules" / "old.md").exists(), "stale rules must be removed"
 
 
+@pytest.mark.skipif(IS_WINDOWS, reason="Windows では config.toml を %APPDATA% に生成する（別のテスト）")
 def test_preserves_pre_existing_herdr_config(tmp_path):
     """herdr が自分で書いた config.toml は消さず退避する。"""
     herdr_dir = tmp_path / ".config" / "herdr"
@@ -248,6 +255,64 @@ def test_preserves_pre_existing_herdr_config(tmp_path):
     assert _run_install(tmp_path).returncode == 0
     assert (herdr_dir / "config.toml").is_symlink()
     assert (herdr_dir / "config.toml.pre-dotagents").read_text() == "onboarding = false\n"
+
+
+# --- Windows の herdr: %APPDATA%\\herdr\\config.toml を生成する（docs/adr/0031） ---
+
+windows_only = pytest.mark.skipif(not IS_WINDOWS, reason="Windows の herdr だけの配り方")
+
+
+def _appdata_herdr(home: Path) -> Path:
+    return home / "AppData" / "Roaming" / "herdr"
+
+
+@windows_only
+def test_windows_herdr_config_is_generated_with_git_bash_shell(installed):
+    config = _appdata_herdr(installed) / "config.toml"
+    assert config.is_file() and not config.is_symlink()
+    text = config.read_text(encoding="utf-8")
+    assert (USER_DIR / "herdr" / "config.toml").read_text(encoding="utf-8") in text
+    shell = re.search(r"^default_shell = '(.+)'$", text, re.MULTILINE)
+    assert shell, "default_shell が要る"
+    assert shell.group(1).endswith("\\bin\\bash.exe")
+    assert Path(shell.group(1)).is_file()
+    assert "\r" not in text
+
+
+@windows_only
+def test_windows_herdr_config_is_not_linked_under_dot_config(installed):
+    """Windows の herdr は ~/.config/herdr/config.toml を読まない。読まれないリンクは張らない。"""
+    assert not (installed / ".config" / "herdr" / "config.toml").exists()
+
+
+@windows_only
+def test_windows_preserves_herdr_written_config(tmp_path):
+    """herdr のオンボーディングが書いた config.toml は消さず退避する。"""
+    herdr_dir = _appdata_herdr(tmp_path)
+    herdr_dir.mkdir(parents=True)
+    (herdr_dir / "config.toml").write_text("onboarding = false\n")
+
+    assert _run_install(tmp_path).returncode == 0
+    assert (herdr_dir / "config.toml.pre-dotagents").read_text() == "onboarding = false\n"
+
+
+@windows_only
+def test_windows_rerun_regenerates_without_backup(tmp_path):
+    """2 回目は自分が生成した config を上書きするだけで、退避しない。"""
+    assert _run_install(tmp_path).returncode == 0
+    assert _run_install(tmp_path).returncode == 0
+    assert not (_appdata_herdr(tmp_path) / "config.toml.pre-dotagents").exists()
+
+
+@windows_only
+def test_windows_removes_stale_dot_config_link(tmp_path):
+    """以前の install.sh が ~/.config/herdr に張ったリンクは消す。"""
+    herdr_dir = tmp_path / ".config" / "herdr"
+    herdr_dir.mkdir(parents=True)
+    os.symlink(USER_DIR / "herdr" / "config.toml", herdr_dir / "config.toml")
+
+    assert _run_install(tmp_path).returncode == 0
+    assert not (herdr_dir / "config.toml").exists()
 
 
 def _stub_herdr(tmp_path):
