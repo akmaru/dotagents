@@ -5,8 +5,8 @@
 
 dotagents では、規則のうち毎回の返答に効かせたい核を `user/AGENTS.md` の Communication Style に常時置き、
 詳細と例をこのスキルに分けて必要なときだけ読み込む（常時ロードされるプロンプトを小さく保つため）。
-AGENTS.md と版を揃えるため、`user/install.sh` が checkout のこのディレクトリを `apm install -g` する
-（[ADR 0023](../../docs/adr/0023-agents-md-dependent-skills-from-checkout.md)）。
+`mcp/install.sh` が登録する skill サーバーから MCP で読めるので、dotagents を導入したマシンでは下のインストールは要らない
+（[ADR 0032](../../docs/adr/0032-agents-md-dependent-skills-via-mcp.md)）。
 
 ## インストール
 

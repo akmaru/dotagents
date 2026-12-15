@@ -106,7 +106,6 @@ and install the prerequisites:
 
 ```bash
 winget install jqlang.jq     # the script links a shim that makes jq.exe print LF
-uv tool install apm-cli
 uv python install --default  # puts python3 on PATH for claude-context.py
 ./install.sh
 ```
