@@ -112,6 +112,27 @@ add_hook_once() {
 add_hook_once "UserPromptSubmit" "*"    "workflow-graph-state.sh"
 add_hook_once "PreToolUse"       "Bash|Workflow" "workflow-graph-guard.sh"
 
+# --- mods (~/.claude/mods) ---
+# Claude Code の mod（hooks モジュールを持つ plugin）は checkout から直接読み込ませる。
+# 試用中に直したものがすぐ効くよう、marketplace 経由のコピーにはしない。
+# CLAUDE_CODE_PLUGIN_DIRS は「:」区切りで、親フォルダを渡すと子の mod をそれぞれ読み込む。
+# 他のツール（Moshi など）も同じ変数に書くので、user/settings.json で上書きせず、無ければ足す。
+ln -sfn "${USER_DIR}/mods" "${HOME}/.claude/mods"
+MODS_DIR="${HOME}/.claude/mods"
+if [ "${IS_WINDOWS}" = "1" ]; then
+  # Git Bash の $HOME（/c/Users/...）は Claude Code から読めず、区切り文字も確かめていないので登録しない
+  echo "mods: Windows では CLAUDE_CODE_PLUGIN_DIRS を登録しません（${MODS_DIR} を手で足してください）" >&2
+else
+  jq --arg d "${MODS_DIR}" '
+    .env.CLAUDE_CODE_PLUGIN_DIRS = ((.env.CLAUDE_CODE_PLUGIN_DIRS // "") as $v
+      | if ($v | split(":") | index($d)) then $v
+        elif $v == "" then $d
+        else $v + ":" + $d
+        end)
+  ' "${SETTINGS}" > "${SETTINGS}.tmp"
+  mv "${SETTINGS}.tmp" "${SETTINGS}"
+fi
+
 # --- workflows (~/.claude/workflows) ---
 # 保存ワークフロー（SCC ごとに 1 本、docs/adr/0020）をファイル単位で symlink する。
 # /workflows の保存ダイアログは「対象ファイル自身が symlink」のときだけ拒否するので、

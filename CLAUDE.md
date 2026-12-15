@@ -20,7 +20,8 @@ dotagents/
 │       ├── docs/internal/specs/     # このパッケージ固有の仕様書
 │       └── .apm/skills/<name>/SKILL.md  # スキル定義（agentskills.io spec 準拠）
 ├── user/                            # 個人ユーザースコープ設定（非 APM・symlink 配布）
-│   └── agents/<role>.md             # 役割定義（researcher / designer / critic）。~/.claude/agents/ へファイル単位 symlink
+│   ├── agents/<role>.md             # 役割定義（researcher / designer / critic）。~/.claude/agents/ へファイル単位 symlink
+│   └── mods/<name>/                 # Claude Code の mod。~/.claude/mods へ symlink し CLAUDE_CODE_PLUGIN_DIRS で読み込む
 ├── skills-mcp/                      # skill を MCP で配るサーバーとイメージ（ADR 0030）。イメージは CI が ghcr に公開
 ├── CONTEXT.md                       # 用語集
 └── docs/
