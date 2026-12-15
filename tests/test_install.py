@@ -427,34 +427,24 @@ def test_removes_dangling_dotagents_workflow_links_only(tmp_path):
     assert (wf_dir / "mine.js").read_text() == "export const meta = {}\n"
 
 
-# --- AGENTS.md が参照する skill: checkout の packages/ から apm install -g（docs/adr/0023） ---
+# --- AGENTS.md が参照する skill は MCP で配り、install.sh は apm を呼ばない（docs/adr/0032） ---
 
-def _agents_md_skills():
-    m = re.search(r"AGENTS_MD_SKILLS=\(([^)]*)\)", INSTALL_SH.read_text())
-    return m.group(1).split() if m else []
+def test_install_does_not_call_apm(tmp_path, monkeypatch):
+    """apm は CLAUDE_CONFIG_DIR の skills が ~/.claude への symlink だと失敗し、install.sh 全体を止めていた。
+    呼ばれたら失敗する偽の apm を PATH の先頭に置き、呼ばずに最後まで進むことを確かめる。"""
+    home = tmp_path / "home"
+    home.mkdir()
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    called = tmp_path / "apm-called"
+    fake_apm = fake_bin / "apm"
+    fake_apm.write_text(f'#!/usr/bin/env bash\ntouch "{called.as_posix()}"\nexit 1\n', newline="\n")
+    fake_apm.chmod(0o755)
+    monkeypatch.setenv("PATH", str(fake_bin), prepend=os.pathsep)
 
-
-def test_agents_md_skills_are_declared():
-    assert "clear-writing" in _agents_md_skills(), "install.sh の AGENTS_MD_SKILLS に宣言が要る"
-
-
-@pytest.mark.parametrize("name", _agents_md_skills())
-def test_agents_md_skill_is_apm_installed_from_checkout(installed, name):
-    """GitHub ではなく checkout の packages/<name> を入れ、AGENTS.md と同じ版にする。"""
-    deployed = installed / ".claude" / "skills" / name / "SKILL.md"
-    source = ROOT / "packages" / name / ".apm" / "skills" / name / "SKILL.md"
-    assert deployed.is_file() and not deployed.is_symlink(), "apm はコピーで配置する"
-    assert deployed.read_text() == source.read_text()
-    user_manifest = (installed / ".apm" / "apm.yml").read_text()
-    assert (ROOT / "packages" / name).as_posix() in user_manifest, "ユーザースコープの依存は checkout の絶対パス"
-
-
-def test_agents_md_skill_dependency_is_not_duplicated_on_rerun(tmp_path):
-    assert _run_install(tmp_path).returncode == 0
-    assert _run_install(tmp_path).returncode == 0
-    user_manifest = (tmp_path / ".apm" / "apm.yml").read_text()
-    for name in _agents_md_skills():
-        assert user_manifest.count((ROOT / "packages" / name).as_posix()) == 1
+    result = _run_install(home)
+    assert result.returncode == 0, result.stderr
+    assert not called.exists(), "install.sh が apm を呼んだ"
 
 
 # --- workflow-graph hooks（docs/adr/0020） ---
