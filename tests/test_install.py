@@ -37,6 +37,7 @@ EXPECTED_LINKS = {
     ".claude/AGENTS.md": "AGENTS.md",
     ".claude/CLAUDE.md": "CLAUDE.md",
     ".claude/rules": "rules",
+    ".claude/mods": "mods",
     ".config/herdr/scripts": "herdr/scripts",
 }
 # Windows の herdr は ~/.config/herdr を読まないので、config.toml は symlink せず %APPDATA% に生成する（docs/adr/0031）
@@ -146,7 +147,9 @@ def test_settings_is_merged_not_linked(installed):
     repo = json.loads((USER_DIR / "settings.json").read_text())
     # hooks だけは install.sh が SessionStart を足すので完全一致にならない。
     # repo が持ち込む SessionEnd 側が生きていることを別に見る。
-    assert {k: v for k, v in repo.items() if k != "hooks"}.items() <= merged.items()
+    # env には install.sh が CLAUDE_CODE_PLUGIN_DIRS を足すので、repo の env が含まれていることを見る。
+    assert {k: v for k, v in repo.items() if k not in ("hooks", "env")}.items() <= merged.items()
+    assert repo["env"].items() <= merged["env"].items()
     assert merged["hooks"]["SessionEnd"] == repo["hooks"]["SessionEnd"]
 
 
@@ -210,10 +213,27 @@ def test_settings_migrates_from_symlink(tmp_path):
     merged = json.loads(settings.read_text())
     repo = json.loads((USER_DIR / "settings.json").read_text())
     assert merged["hooks"]["SessionEnd"] == repo["hooks"]["SessionEnd"]
-    # install.sh が足す context-budget の SessionStart hook（後述）だけは増える
+    # install.sh が足す context-budget の SessionStart hook（後述）と mods の読み込み先だけは増える
     merged.pop("hooks", None)
     repo.pop("hooks", None)
+    merged["env"].pop("CLAUDE_CODE_PLUGIN_DIRS", None)
     assert merged == repo, "repo の内容を壊さずに実ファイル化する"
+
+
+@pytest.mark.skipif(IS_WINDOWS, reason="Windows では CLAUDE_CODE_PLUGIN_DIRS を登録しない")
+def test_mods_dir_appended_to_plugin_dirs(tmp_path):
+    """mods の読み込み先は、他のツールが書いた CLAUDE_CODE_PLUGIN_DIRS を残して末尾に足す。2 回目は重複させない。"""
+    claude_dir = tmp_path / ".claude"
+    claude_dir.mkdir(parents=True)
+    (claude_dir / "settings.json").write_text(
+        json.dumps({"env": {"CLAUDE_CODE_PLUGIN_DIRS": "/other/plugin"}})
+    )
+
+    assert _run_install(tmp_path).returncode == 0
+    assert _run_install(tmp_path).returncode == 0
+
+    merged = json.loads((claude_dir / "settings.json").read_text())
+    assert merged["env"]["CLAUDE_CODE_PLUGIN_DIRS"] == f"/other/plugin:{claude_dir / 'mods'}"
 
 
 def test_cpp_rule_reachable_through_rules_link(installed):

@@ -1,0 +1,14 @@
+{
+  "name": "plan-tracker",
+  "version": "0.1.0",
+  "description": "作業の現在地と完了までの残件（要判断・工程・DoD）を帯と pane に常に表示する",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "extractModel": {
+      "type": "string",
+      "title": "抽出に使うモデル",
+      "description": "要判断と DoD を会話から抜き出すモデル。haiku / sonnet / opus の別名か、完全なモデル ID",
+      "default": "haiku"
+    }
+  }
+}
